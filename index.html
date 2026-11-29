@@ -21,7 +21,7 @@ input,button{font:inherit;color:inherit}input{width:100%;padding:13px;border-rad
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:20;padding:20px}.ov .card{max-width:360px;width:100%;margin:0}
 </style></head><body><main id="app"></main>
 <script>
-const E=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p){a.startsWith("on")?e[a]=p[a]:a==="cls"?e.className=p[a]:e.setAttribute(a,p[a])}k.flat().forEach(c=>e.append(c));return e};
+const E=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p){a.startsWith("on")?e[a]=p[a]:a==="cls"?e.className=p[a]:p[a]!==false&&p[a]!=null&&e.setAttribute(a,p[a]===true?"":p[a])}k.flat().forEach(c=>e.append(c));return e};
 let S={cur:[]},editing=null,draft={n:"",q:1,t:""};
 try{const r=localStorage.getItem("shop");if(r)S=JSON.parse(r)}catch(e){}
 const save=()=>{try{localStorage.setItem("shop",JSON.stringify(S))}catch(e){}};
