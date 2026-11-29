@@ -1,14 +1,12 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#2f7d6d"><title>רשימת הקניות שלנו</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<title>רשימת קניות</title>
 <style>
-:root{--bg:#f6f7f5;--card:#fff;--tx:#1d2b27;--mut:#6b7b76;--pri:#2f7d6d;--bd:#e3e8e5;--err:#c0392b}
+:root{--bg:#f6f7f5;--card:#fff;--tx:#1d2b27;--mut:#6b7b76;--pri:#2f7d6d;--bd:#e3e8e5}
 @media(prefers-color-scheme:dark){:root{--bg:#121816;--card:#1b2420;--tx:#e8efec;--mut:#93a39d;--bd:#2a3631}}
 *{box-sizing:border-box}body{margin:0;font:17px system-ui,Arial,sans-serif;background:var(--bg);color:var(--tx);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-main{max-width:560px;margin:auto;padding:16px 16px 110px}
-h1{font-size:22px;margin:4px 0}.mut{color:var(--mut);font-size:14px}
+main{max-width:560px;margin:auto;padding:16px 16px 120px}h1{font-size:22px;margin:4px 0}.mut{color:var(--mut);font-size:14px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px;margin:10px 0}
 input,button{font:inherit;color:inherit}input{width:100%;padding:13px;border-radius:12px;border:1px solid var(--bd);background:var(--card);margin:5px 0}
 .btn{background:var(--pri);color:#fff;border:0;border-radius:14px;padding:14px 18px;width:100%;margin:6px 0;cursor:pointer;min-height:48px}
@@ -16,111 +14,46 @@ input,button{font:inherit;color:inherit}input{width:100%;padding:13px;border-rad
 .row{display:flex;align-items:center;gap:12px}.grow{flex:1;min-width:0}
 .chk{width:34px;height:34px;border-radius:50%;border:2px solid var(--pri);background:none;flex:none;display:grid;place-items:center;color:#fff;transition:.2s;cursor:pointer}
 .done .chk{background:var(--pri)}.chk::after{content:"✓";transform:scale(0);transition:.2s}.done .chk::after{transform:scale(1)}
-.nm{transition:.2s}.done .nm{text-decoration:line-through;color:var(--mut)}
-.ic{background:none;border:0;font-size:20px;padding:8px;cursor:pointer}
-.bar{display:flex;gap:8px;align-items:center;justify-content:space-between}
-.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#2ecc71;margin-inline-end:6px}.off .dot{background:var(--err)}
-.fixed{position:fixed;bottom:0;left:0;right:0;background:var(--bg);padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--bd)}
-.fixed>div{max-width:560px;margin:auto}.tabs{display:flex;gap:6px;margin:8px 0}.tabs button{flex:1;padding:10px;border-radius:12px;border:1px solid var(--bd);background:var(--card);cursor:pointer}.tabs .on{background:var(--pri);color:#fff}
-#toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:12px;display:none;z-index:9}
-</style></head><body><main id="app"></main><div id="toast"></div>
+.done .nm{text-decoration:line-through;color:var(--mut)}.ic{background:none;border:0;font-size:20px;padding:8px;cursor:pointer}
+.fixed{position:fixed;bottom:0;left:0;right:0;background:var(--bg);padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--bd)}.fixed>div{max-width:560px;margin:auto}
+.tabs{display:flex;gap:6px;margin:8px 0}.tabs button{flex:1;padding:10px;border-radius:12px;border:1px solid var(--bd);background:var(--card);cursor:pointer}.tabs .on{background:var(--pri);color:#fff}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:20;padding:20px}.ov .card{max-width:360px;width:100%;margin:0}
+</style></head><body><main id="app"></main>
 <script>
-const SUPABASE_URL="PUT_YOUR_URL_HERE", SUPABASE_ANON_KEY="PUT_YOUR_ANON_KEY_HERE";
-const $=s=>document.querySelector(s), E=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p){a.startsWith("on")?e[a]=p[a]:a==="cls"?e.className=p[a]:e.setAttribute(a,p[a])}k.flat().forEach(c=>e.append(c));return e};
-const ERR={invalid_code:"קוד הצטרפות שגוי",group_full:"הקבוצה מלאה (מקסימום 5 משתתפים)",forbidden:"אין הרשאה",not_authenticated:"נדרשת התחברות"};
-const S={sb:null,user:null,group:null,list:null,items:[],members:[],history:[],view:"list",online:true,editing:null,hist:null,draft:{n:"",q:1,t:""},busy:false};
-const toast=m=>{const t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(t._t);t._t=setTimeout(()=>t.style.display="none",3500)};
-const fail=e=>toast(ERR[(e&&e.message||"").trim()]||"שגיאה: "+(e&&e.message||e));
-let tmr;const refresh=()=>{clearTimeout(tmr);tmr=setTimeout(load,150)};
-
-async function init(){
-  if(SUPABASE_URL.startsWith("PUT_")){$("#app").append(E("div",{cls:"card"},E("h1",{},"נדרשת הגדרה חד-פעמית"),E("ol",{},E("li",{},"פתחו חשבון חינמי ב-supabase.com ופרויקט חדש"),E("li",{},"Authentication ← Providers ← הפעילו Anonymous sign-ins"),E("li",{},"SQL Editor: הריצו את schema.sql"),E("li",{},"Project Settings ← API: העתיקו URL ו-anon key לשתי השורות הראשונות בקובץ index.html")),E("p",{cls:"mut"},"אחרי זה אין הגבלת גישה: כל מי שמקבל את הקובץ יכול ליצור קבוצה או להצטרף עם קוד.")));return}
-  S.sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
-  let {data:{session}}=await S.sb.auth.getSession();
-  if(!session){const r=await S.sb.auth.signInAnonymously();if(r.error)return fail(r.error);session=r.data.session}
-  S.user=session.user;
-  const {data:gm}=await S.sb.from("group_members").select("group_id,groups(name,join_code)").eq("user_id",S.user.id).limit(1);
-  if(gm&&gm[0]){S.group={id:gm[0].group_id,...gm[0].groups};await load();subscribe()}else render();
-  addEventListener("online",()=>{S.online=true;load();render()});addEventListener("offline",()=>{S.online=false;render()});
-}
-function subscribe(){
-  S.sb.channel("g-"+S.group.id).on("postgres_changes",{event:"*",schema:"public",table:"items"},refresh)
-   .on("postgres_changes",{event:"*",schema:"public",table:"lists"},refresh)
-   .on("postgres_changes",{event:"*",schema:"public",table:"group_members"},refresh)
-   .subscribe(st=>{S.online=st==="SUBSCRIBED"||(st!=="CLOSED"&&st!=="CHANNEL_ERROR"&&st!=="TIMED_OUT"&&S.online);if(st==="SUBSCRIBED")load();render()});
-}
-async function load(){
-  try{
-    const [l,m,h]=await Promise.all([
-      S.sb.from("lists").select("*").eq("group_id",S.group.id).eq("status","open").single(),
-      S.sb.from("group_members").select("user_id,display_name").eq("group_id",S.group.id),
-      S.sb.from("lists").select("*").eq("group_id",S.group.id).eq("status","closed").order("closed_at",{ascending:false})]);
-    if(l.error)throw l.error;
-    S.list=l.data;S.members=m.data||[];S.history=h.data||[];
-    const it=await S.sb.from("items").select("*").eq("list_id",S.list.id).order("created_at",{ascending:true,nullsFirst:true});
-    S.items=(it.data||[]).sort((a,b)=>a.checked-b.checked||0);
-    S.online=true;
-  }catch(e){S.online=false;console.error(e)}
-  const typing=document.activeElement&&document.activeElement.tagName==="INPUT"&&$("#rows");
-  if(typing&&S.view==="list"){const rows=$("#rows");rows.replaceChildren(...S.items.map(i=>itemRow(i)))}else render();
-}
-const rpc=async(fn,a)=>{const r=await S.sb.rpc(fn,a);if(r.error)throw r.error;return r.data};
-async function enter(fn,args){try{const id=await rpc(fn,args);const {data}=await S.sb.from("groups").select("id,name,join_code").eq("id",id).single();S.group=data;await load();subscribe()}catch(e){fail(e)}}
-
-function render(){
-  const a=$("#app");a.replaceChildren();
-  if(!S.group){
-    const n=E("input",{placeholder:"השם שלך",maxlength:30}),g=E("input",{placeholder:"שם הקבוצה (למשל: הבית)",maxlength:40}),c=E("input",{placeholder:"קוד הצטרפות",maxlength:6,style:"text-transform:uppercase"});
-    a.append(E("h1",{},"🛒 רשימת קניות משותפת"),E("p",{cls:"mut"},"עד 5 משתתפים, סנכרון בזמן אמת."),
-     E("div",{cls:"card"},n),
-     E("div",{cls:"card"},E("b",{},"יצירת קבוצה חדשה"),g,E("button",{cls:"btn",onclick:()=>n.value.trim()&&g.value.trim()?enter("create_group",{p_name:g.value.trim(),p_user:n.value.trim()}):toast("מלאו שם וקבוצה")},"צור קבוצה")),
-     E("div",{cls:"card"},E("b",{},"הצטרפות עם קוד"),c,E("button",{cls:"btn sec",onclick:()=>n.value.trim()&&c.value.trim()?enter("join_group",{p_code:c.value,p_user:n.value.trim()}):toast("מלאו שם וקוד")},"הצטרף")));return}
-  const tabs=E("div",{cls:"tabs"},...[["list","רשימה"],["history","היסטוריה"],["settings","הגדרות"]].map(([k,t])=>E("button",{cls:S.view===k?"on":"",onclick:()=>{S.view=k;S.hist=null;render()}},t)));
-  a.append(E("div",{cls:"bar"+(S.online?"":" off")},E("div",{},E("h1",{},S.group.name||"רשימת הקניות שלנו"),E("span",{cls:"mut"},E("span",{cls:"dot"}),S.online?"מסונכרן · ":"אין חיבור, מתחבר מחדש… · ",S.members.length+" משתתפים"))),tabs);
-  if(S.view==="list")viewList(a);else if(S.view==="history")viewHist(a);else viewSet(a);
-}
-function itemRow(it,ro){
+const E=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p){a.startsWith("on")?e[a]=p[a]:a==="cls"?e.className=p[a]:e.setAttribute(a,p[a])}k.flat().forEach(c=>e.append(c));return e};
+let S={cur:[]},editing=null,draft={n:"",q:1,t:""};
+try{const r=localStorage.getItem("shop");if(r)S=JSON.parse(r)}catch(e){}
+const save=()=>{try{localStorage.setItem("shop",JSON.stringify(S))}catch(e){}};
+const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const ask=(msg,ok)=>new Promise(res=>{const done=v=>{o.remove();res(v)};const o=E("div",{cls:"ov"},E("div",{cls:"card"},E("p",{style:"white-space:pre-line"},msg),E("button",{cls:"btn",onclick:()=>done(true)},ok),E("button",{cls:"btn sec",onclick:()=>done(false)},"ביטול")));document.body.append(o)});
+function row(it,ro){
   const r=E("div",{cls:"card row"+(it.checked?" done":"")});
-  r.append(E("button",{cls:"chk","aria-label":"סמן",disabled:ro,onclick:()=>toggle(it)}),
+  r.append(E("button",{cls:"chk","aria-label":"סמן",disabled:ro,onclick:()=>{it.checked=!it.checked;save();render()}}),
    E("div",{cls:"grow"},E("div",{cls:"nm"},it.name+(it.qty>1?"  ×"+it.qty:"")),it.note?E("div",{cls:"mut"},it.note):""));
-  if(!ro)r.append(E("button",{cls:"ic","aria-label":"עריכה",onclick:()=>{S.editing=it;render()}},"✏️"),E("button",{cls:"ic","aria-label":"מחיקה",onclick:()=>del(it)},"🗑️"));
+  if(!ro)r.append(E("button",{cls:"ic","aria-label":"עריכה",onclick:()=>{editing=it;render()}},"✏️"),
+   E("button",{cls:"ic","aria-label":"מחיקה",onclick:async()=>{if(await ask("למחוק את \""+it.name+"\"?","מחק")){S.cur=S.cur.filter(x=>x.id!==it.id);save();render()}}},"🗑️"));
   return r;
 }
-function viewList(a){
-  const e=S.editing,d=e?{n:e.name,q:e.qty,t:e.note||""}:S.draft,n=E("input",{placeholder:"מוצר חדש…",value:d.n,maxlength:80}),q=E("input",{type:"number",min:1,max:999,value:d.q,style:"width:90px"}),t=E("input",{placeholder:"הערה (אופציונלי)",value:d.t,maxlength:120});
-  if(!e){n.oninput=()=>S.draft.n=n.value;q.oninput=()=>S.draft.q=q.value;t.oninput=()=>S.draft.t=t.value}
-  const save=()=>saveItem(n.value,q.value,t.value);n.onkeydown=t.onkeydown=ev=>{if(ev.key==="Enter")save()};
-  a.append(E("div",{cls:"card"},E("div",{cls:"row"},E("div",{cls:"grow"},n),q),t,E("button",{cls:"btn",onclick:save},e?"שמור שינויים":"הוספה"),e?E("button",{cls:"btn sec",onclick:()=>{S.editing=null;render()}},"ביטול"):""));
-  if(!S.items.length)a.append(E("p",{cls:"mut",style:"text-align:center"},"הרשימה ריקה. הוסיפו מוצר ראשון 🙂"));
-  const rows=E("div",{id:"rows"});S.items.forEach(i=>rows.append(itemRow(i)));a.append(rows);
+function render(){
+  const a=document.getElementById("app");a.replaceChildren(E("h1",{},"🛒 רשימת הקניות"));vList(a);
+}
+function vList(a){
+  const e=editing,d=e?{n:e.name,q:e.qty,t:e.note||""}:draft,n=E("input",{placeholder:"מוצר חדש…",value:d.n,maxlength:80}),q=E("input",{type:"number",min:1,max:999,value:d.q,style:"width:90px"}),t=E("input",{placeholder:"הערה (אופציונלי)",value:d.t,maxlength:120});
+  if(!e){n.oninput=()=>draft.n=n.value;q.oninput=()=>draft.q=q.value;t.oninput=()=>draft.t=t.value}
+  const add=()=>{const name=n.value.trim();if(!name)return n.focus();const qty=Math.max(1,parseInt(q.value)||1),note=t.value.trim();
+    if(e){Object.assign(e,{name,qty,note});editing=null}else{S.cur.push({id:rid(),name,qty,note,checked:false});draft={n:"",q:1,t:""}}
+    save();render();if(!e)document.querySelector("input").focus()};
+  n.onkeydown=t.onkeydown=ev=>{if(ev.key==="Enter")add()};
+  a.append(E("div",{cls:"card"},E("div",{cls:"row"},E("div",{cls:"grow"},n),q),t,E("button",{cls:"btn",onclick:add},e?"שמור שינויים":"הוספה"),e?E("button",{cls:"btn sec",onclick:()=>{editing=null;render()}},"ביטול"):""));
+  if(!S.cur.length)a.append(E("p",{cls:"mut",style:"text-align:center"},"הרשימה ריקה. הוסיפו מוצר ראשון 🙂"));
+  S.cur.forEach(i=>a.append(row(i,false)));
   a.append(E("div",{cls:"fixed"},E("div",{},E("button",{cls:"btn",onclick:finish},"סיום קנייה"))));
 }
-async function saveItem(name,qty,note){
-  if(S.busy)return;name=name.trim();if(!name)return toast("הקלידו שם מוצר");S.busy=true;qty=Math.max(1,parseInt(qty)||1);note=note.trim()||null;
-  const r=S.editing?await S.sb.from("items").update({name,qty,note,updated_at:new Date().toISOString(),updated_by:S.user.id}).eq("id",S.editing.id)
-    :await S.sb.from("items").insert({list_id:S.list.id,name,qty,note});
-  S.busy=false;if(r.error)return fail(r.error);S.editing=null;S.draft={n:"",q:1,t:""};await load();
-}
-async function toggle(it){
-  it.checked=!it.checked;render();
-  const r=await S.sb.from("items").update({checked:it.checked,updated_at:new Date().toISOString(),updated_by:S.user.id}).eq("id",it.id);
-  if(r.error){fail(r.error);load()}
-}
-async function del(it){if(!confirm("למחוק את \""+it.name+"\"?"))return;const r=await S.sb.from("items").delete().eq("id",it.id);if(r.error)return fail(r.error);load()}
 async function finish(){
-  const c=S.items.filter(i=>i.checked).length,r=S.items.length-c;
-  if(!confirm("האם סיימתם את הקנייה וברצונכם לסגור את הרשימה?\n"+c+" נאספו · "+r+" יועברו לרשימה החדשה"))return;
-  try{await rpc("finish_shopping",{p_list:S.list.id});toast("הקנייה נשמרה. רשימה חדשה נפתחה");await load()}catch(e){fail(e)}
+  const got=S.cur.filter(i=>i.checked).length,left=S.cur.length-got;
+  if(!got)return ask("לא סימנתם אף מוצר ב-V.","הבנתי");
+  if(!await ask("לסיים את הקנייה?\n"+got+" מוצרים מסומנים יימחקו מהרשימה, "+left+" יישארו.","סיום קנייה"))return;
+  S.cur=S.cur.filter(i=>!i.checked);save();render();
 }
-async function viewHist(a){
-  if(S.hist){const h=S.hist;a.append(E("button",{cls:"btn sec",onclick:()=>{S.hist=null;render()}},"→ חזרה"),E("p",{cls:"mut"},"נסגרה: "+new Date(h.l.closed_at).toLocaleString("he-IL")+" (לקריאה בלבד)"),E("h1",{},"נאספו ("+h.got.length+")"),...h.got.map(i=>itemRow(i,true)),E("h1",{},"לא נאספו ("+h.left.length+")"),...h.left.map(i=>itemRow(i,true)));return}
-  if(!S.history.length)a.append(E("p",{cls:"mut",style:"text-align:center"},"עדיין אין קניות שהסתיימו"));
-  S.history.forEach(l=>a.append(E("div",{cls:"card",style:"cursor:pointer",onclick:async()=>{const r=await S.sb.from("items").select("*").eq("list_id",l.id);if(r.error)return fail(r.error);S.hist={l,got:r.data.filter(i=>i.checked),left:r.data.filter(i=>!i.checked)};render()}},E("b",{},new Date(l.closed_at).toLocaleString("he-IL")),E("div",{cls:"mut"},l.collected_count+" נאספו · "+l.remaining_count+" נותרו"))));
-}
-function viewSet(a){
-  a.append(E("div",{cls:"card"},E("b",{},"קוד הצטרפות"),E("h1",{style:"letter-spacing:4px"},S.group.join_code),E("button",{cls:"btn sec",onclick:async()=>{const m="הצטרפו לרשימת הקניות שלנו! קוד: "+S.group.join_code;navigator.share?navigator.share({text:m}).catch(()=>{}):(await navigator.clipboard.writeText(m),toast("הועתק"))}},"שיתוף הקוד")),
-   E("div",{cls:"card"},E("b",{},"משתתפים ("+S.members.length+"/5)"),...S.members.map(m=>E("div",{},"👤 "+m.display_name+(m.user_id===S.user.id?" (אני)":"")))),
-   E("button",{cls:"btn sec",onclick:async()=>{if(!confirm("לעזוב את הקבוצה?"))return;const r=await S.sb.from("group_members").delete().eq("group_id",S.group.id).eq("user_id",S.user.id);if(r.error)return fail(r.error);location.reload()}},"עזיבת הקבוצה"));
-}
-init();
+render();
 </script></body></html>
