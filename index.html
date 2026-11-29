@@ -34,7 +34,7 @@ const fail=e=>toast(ERR[(e&&e.message||"").trim()]||"שגיאה: "+(e&&e.message
 let tmr;const refresh=()=>{clearTimeout(tmr);tmr=setTimeout(load,150)};
 
 async function init(){
-  if(SUPABASE_URL.startsWith("PUT_")){$("#app").append(E("div",{cls:"card"},E("h1",{},"נדרשת הגדרה"),E("p",{},"הזן SUPABASE_URL ו-SUPABASE_ANON_KEY בראש הקובץ index.html (ראה README).")));return}
+  if(SUPABASE_URL.startsWith("PUT_")){$("#app").append(E("div",{cls:"card"},E("h1",{},"נדרשת הגדרה חד-פעמית"),E("ol",{},E("li",{},"פתחו חשבון חינמי ב-supabase.com ופרויקט חדש"),E("li",{},"Authentication ← Providers ← הפעילו Anonymous sign-ins"),E("li",{},"SQL Editor: הריצו את schema.sql"),E("li",{},"Project Settings ← API: העתיקו URL ו-anon key לשתי השורות הראשונות בקובץ index.html")),E("p",{cls:"mut"},"אחרי זה אין הגבלת גישה: כל מי שמקבל את הקובץ יכול ליצור קבוצה או להצטרף עם קוד.")));return}
   S.sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
   let {data:{session}}=await S.sb.auth.getSession();
   if(!session){const r=await S.sb.auth.signInAnonymously();if(r.error)return fail(r.error);session=r.data.session}
